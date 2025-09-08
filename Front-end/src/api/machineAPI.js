@@ -30,22 +30,36 @@ const getMachines = async () => {
     }
 };
 
-// Lấy máy theo IP từ mainServer
-const getMachineByIp = async (ip) => {
+const getMachineByTopic = async (topic) => {
     try {
-        const response = await axios.get(`${API_URL}/api/machines/ip/${ip}`, {
+        // Encode topic để handle special characters và slashes
+        const encodedTopic = encodeURIComponent(topic);
+        const response = await axios.get(`${API_URL}/api/machines/topic/${encodedTopic}`, {
             withCredentials: true
         });
         return { success: true, data: response.data };
     } catch (err) {
         return { 
             success: false, 
-            message: err.response?.data?.message || "Lỗi tìm máy theo IP" 
+            message: err.response?.data?.message || "Lỗi tìm máy theo Topic" 
         };
     }
 };
 
-// Lấy máy theo ID từ mainServer
+const getMachineByMachineId = async (machineId) => {
+    try {
+        const response = await axios.get(`${API_URL}/api/machines/machineId/${machineId}`, {
+            withCredentials: true
+        });
+        return { success: true, data: response.data };
+    } catch (err) {
+        return { 
+            success: false, 
+            message: err.response?.data?.message || "Lỗi tìm máy theo Machine ID" 
+        };
+    }
+};
+
 const getMachineById = async (id) => {
     try {
         const response = await axios.get(`${API_URL}/api/machines/${id}`, {
@@ -62,16 +76,94 @@ const getMachineById = async (id) => {
 
 const deleteMachine = async (id) => {
     try {
+        console.log('🗑️ Deleting machine with ID:', id);
+        
         const response = await axios.delete(`${API_URL}/api/machines/${id}`, {
+            withCredentials: true
+        });
+        
+        console.log('✅ Delete response:', response.data);
+        return { success: true, data: response.data };
+    } catch (err) {
+        console.error('❌ Delete error:', err.response?.data || err.message);
+        return { 
+            success: false, 
+            message: err.response?.data?.message || err.response?.data?.error || "Lỗi khi xóa máy" 
+        };
+    }
+};
+
+const updateMachine = async (id, updateData) => {
+    try {
+        const response = await axios.put(`${API_URL}/api/machines/${id}`, updateData, {
             withCredentials: true
         });
         return { success: true, data: response.data };
     } catch (err) {
         return { 
             success: false, 
-            message: err.response?.data?.message || "Lỗi khi xóa máy" 
+            message: err.response?.data?.message || "Lỗi cập nhật máy" 
         };
     }
 };
 
-export { getMachines, getMachineByIp, getMachineById, deleteMachine };
+const createMachine = async (machineData) => {
+    try {
+        const response = await axios.post(`${API_URL}/api/machines`, machineData, {
+            withCredentials: true
+        });
+        return { success: true, data: response.data };
+    } catch (err) {
+        return { 
+            success: false, 
+            message: err.response?.data?.message || "Lỗi tạo máy mới" 
+        };
+    }
+};
+
+const getMachineStatus = async (id) => {
+    try {
+        const response = await axios.get(`${API_URL}/api/machines/${id}/status`, {
+            withCredentials: true
+        });
+        return { success: true, data: response.data };
+    } catch (err) {
+        return { 
+            success: false, 
+            message: err.response?.data?.message || "Lỗi lấy trạng thái máy" 
+        };
+    }
+};
+
+const updateMachineStatus = async (id, statusData) => {
+    try {
+        const response = await axios.patch(`${API_URL}/api/machines/${id}/status`, statusData, {
+            withCredentials: true
+        });
+        return { success: true, data: response.data };
+    } catch (err) {
+        return { 
+            success: false, 
+            message: err.response?.data?.message || "Lỗi cập nhật trạng thái máy" 
+        };
+    }
+};
+
+// ✅ EXPORT CẢ CŨ VÀ MỚI
+export { 
+    // Core CRUD operations
+    getMachines, 
+    getMachineById, 
+    createMachine,
+    updateMachine,
+    deleteMachine,
+    
+    // Search operations
+    getMachineByTopic,         
+    getMachineByMachineId,      
+    
+    // Status operations
+    getMachineStatus,           
+    updateMachineStatus,        
+               
+};

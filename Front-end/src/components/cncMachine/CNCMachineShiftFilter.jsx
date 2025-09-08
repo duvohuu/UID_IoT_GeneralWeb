@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Chip } from '@mui/material';
 
-const SaltMachineFilter = ({ shiftFilter, onShiftFilterChange }) => {
+const CNCMachineFilter = ({ shiftFilter, onShiftFilterChange }) => {
     const statusOptions = [
         { value: 'all', label: 'Tất cả', color: 'default' },
         { value: 'complete', label: 'Hoàn thành', color: 'success' },
@@ -32,4 +32,4 @@ const SaltMachineFilter = ({ shiftFilter, onShiftFilterChange }) => {
     );
 };
 
-export default SaltMachineFilter;
+export default CNCMachineFilter;

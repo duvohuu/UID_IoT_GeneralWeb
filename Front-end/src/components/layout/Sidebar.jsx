@@ -250,7 +250,7 @@ const Sidebar = ({ open }) => {
                             fontSize: '0.75rem'
                         }}
                     >
-                        UID Dashboard v1.1
+                        UID Dashboard v1.2
                     </Typography>
                 )}
             </Box>

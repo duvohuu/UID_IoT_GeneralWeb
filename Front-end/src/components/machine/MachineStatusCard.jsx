@@ -10,7 +10,6 @@ import {
     Tooltip,
     IconButton,
     Divider,
-    LinearProgress,
     Badge
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -25,17 +24,19 @@ import {
     AdminPanelSettings as AdminIcon,
     Delete as DeleteIcon,
     Business as CompanyIcon,
-    NetworkCheck as NetworkIcon,
     Router as RouterIcon,
     CheckCircle as ConnectedIcon,
-    LocationOn as LocationIcon,
     Settings as SettingsIcon,
-    SignalWifi4Bar as SignalIcon,
     PlayArrow as PlayIcon,
     Pause as PauseIcon,
-    Stop as StopIcon,
     Warning as WarningIcon,
     Error as ErrorIcon,
+    Hub as MqttIcon,
+    Link as LinkIcon,
+    Podcasts as BroadcastIcon,
+    AccountTree as TreeIcon,
+    VerifiedUser as VerifiedUserIcon,
+    AccountCircle as AccountIcon
 } from '@mui/icons-material';
 
 const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
@@ -74,27 +75,6 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
             onDelete(machine);
         }
     };
-
-    // Function để phân loại IP
-    const getIPType = (ip) => {
-        if (!ip) return { type: 'Unknown', icon: <RouterIcon />, color: theme.palette.grey[500] };
-        
-        if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.') || ip === '127.0.0.1') {
-            return { 
-                type: 'Local', 
-                icon: <NetworkIcon />, 
-                color: theme.palette.info.main 
-            };
-        } else {
-            return { 
-                type: 'Remote', 
-                icon: <RouterIcon />, 
-                color: theme.palette.secondary.main 
-            };
-        }
-    };
-
-    const ipConfig = getIPType(machine.ip);
 
     return (
         <Card
@@ -153,45 +133,52 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                 <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 0 }}>
                     
                     <Box sx={{ mb: 2, pt: 0.5 }}>
-                        <Box sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: 1.5, mb: 1.5}}>
-                            <Chip
-                                icon={<CompanyIcon />}
-                                label={machine.machineId || 'N/A'}
-                                size="medium"
-                                variant="filled"
-                                color="primary"
-                                sx={{ 
-                                    fontFamily: 'monospace', 
-                                    fontWeight: 'bold',
-                                    fontSize: '0.8rem',
-                                    height: 30,
-                                    borderRadius: 3,
-                                    mr: isAdmin ? 0 : 6.5,
-                                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-                                }}
-                            />
+                        <Box sx={{ 
+                            display: 'flex', 
+                            justifyContent: 'space-between', 
+                            alignItems: 'center', 
+                            gap: 1.5, 
+                            mb: 1.5
+                        }}>
+                            {/* Left side - Chips */}
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                                <Chip
+                                    icon={<CompanyIcon />}
+                                    label={machine.machineId || 'N/A'}
+                                    size="medium"
+                                    variant="filled"
+                                    color="primary"
+                                    sx={{ 
+                                        fontFamily: 'monospace', 
+                                        fontWeight: 'bold',
+                                        fontSize: '0.8rem',
+                                        height: 30,
+                                        borderRadius: 3,
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                                    }}
+                                />
+                                
+                                <Chip
+                                    icon={isAdmin ? <AdminIcon /> : <UserIcon />}
+                                    label={isAdmin ? "ADMIN" : "USER"}
+                                    size="medium"
+                                    variant="outlined"
+                                    sx={{ 
+                                        fontSize: '0.8rem',
+                                        height: 30,
+                                        borderRadius: 3,
+                                        color: theme.palette.secondary.main,
+                                        borderColor: theme.palette.secondary.main,
+                                        backgroundColor: theme.palette.secondary.main + '08',
+                                        fontWeight: 600,
+                                        '&:hover': {
+                                            backgroundColor: theme.palette.secondary.main + '15',
+                                        }
+                                    }}
+                                />
+                            </Box>
                             
-                            {/* ADMIN CHIP - ONLY FOR ADMIN */}
-                            <Chip
-                                icon={isAdmin ? <AdminIcon /> : <UserIcon />}
-                                label = {isAdmin ? "ADMIN" : "USER"}
-                                size="medium"
-                                variant="outlined"
-                                sx={{ 
-                                    fontSize: '0.8rem',
-                                    height: 30,
-                                    borderRadius: 3,
-                                    color: theme.palette.secondary.main,
-                                    borderColor: theme.palette.secondary.main,
-                                    backgroundColor: theme.palette.secondary.main + '08',
-                                    fontWeight: 600,
-                                    '&:hover': {
-                                        backgroundColor: theme.palette.secondary.main + '15',
-                                    }
-                                }}
-                            />
-                            
-                            {/* DELETE BUTTON - ONLY FOR ADMIN */}
+                            {/* Right side - DELETE BUTTON NGANG HÀNG */}
                             {isAdmin && (
                                 <Tooltip title="Xóa máy" arrow>
                                     <IconButton
@@ -204,10 +191,12 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                                             backgroundColor: 'rgba(255,255,255,0.95)',
                                             backdropFilter: 'blur(10px)',
                                             boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                                            border: `2px solid ${theme.palette.error.main}30`,
                                             '&:hover': {
                                                 backgroundColor: 'error.main',
                                                 color: 'white',
                                                 transform: 'scale(1.1)',
+                                                boxShadow: '0 6px 16px rgba(244,67,54,0.4)',
                                             }
                                         }}
                                     >
@@ -303,41 +292,79 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                         </Box>
                     </Box>
 
-                    {/* MACHINE INFO */}
+                    {/* MACHINE INFO - Protocol và Type */}
                     <Box sx={{ mb: 1.5 }}>
-                        <Grid container spacing={2}>
-                            <Grid item xs={12}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                                    <SettingsIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'stretch' }}>
+                            {/* Protocol - Bên trái */}
+                            <Box sx={{ 
+                                p: 1.5, 
+                                borderRadius: 2, 
+                                backgroundColor: `${theme.palette.secondary.main}08`,
+                                border: `1px solid ${theme.palette.secondary.main}20`,
+                            }}>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+                                    <RouterIcon sx={{ fontSize: 16, color: 'secondary.main' }} />
+                                    <Typography variant="caption" sx={{ 
+                                        color: 'secondary.main', 
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600 
+                                    }}>
+                                        Giao thức
+                                    </Typography>
+                                </Box>
+                                <Typography variant="body2" sx={{ 
+                                    fontWeight: 700, 
+                                    color: 'secondary.main', 
+                                    fontSize: '0.9rem' 
+                                }}>
+                                    {machine.topic ? 'MQTT' : 'N/A'}
+                                </Typography>
+                            </Box>
+                            
+                            {/* Machine Type */}
+                            <Box sx={{ 
+                                p: 1.5, 
+                                borderRadius: 2, 
+                                backgroundColor: `${theme.palette.primary.main}08`,
+                                border: `1px solid ${theme.palette.primary.main}20`,
+                            }}>
+                                <Box sx={{ 
+                                    display: 'flex', 
+                                    alignItems: 'center', 
+                                    gap: 1, 
+                                    mb: 0.5,
+                                }}>
+                                    <SettingsIcon sx={{ fontSize: 16, color: 'primary.main' }} />
+                                    <Typography variant="caption" sx={{ 
+                                        color: 'primary.main', 
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600 
+                                    }}>
                                         Loại máy
                                     </Typography>
+                                    
                                 </Box>
-                                <Typography variant="body1" sx={{ fontWeight: 600, color: 'primary.main', fontSize: '1rem' }}>
+                                <Typography variant="body2" sx={{ 
+                                    fontWeight: 700, 
+                                    color: 'primary.main', 
+                                    fontSize: '0.9rem',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                }}>
                                     {machine.type}
                                 </Typography>
-                            </Grid>
-                            <Grid item xs={12}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                                    <LocationIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-                                        Vị trí
-                                    </Typography>
-                                </Box>
-                                <Typography variant="body1" sx={{ fontWeight: 600, fontSize: '1rem' }}>
-                                    {machine.location}
-                                </Typography>
-                            </Grid>
-                        </Grid>
+                            </Box>
+                        </Box>
                     </Box>
 
-                    {/* ENHANCED IP ADDRESS SECTION */}
+                    {/* MACHINE OWNER SECTION */}
                     <Box sx={{ 
-                        mb: 2, 
+                        mb: 1.5, 
                         p: 1.5,
-                        background: `linear-gradient(135deg, ${ipConfig.color}08, ${ipConfig.color}04)`,
+                        background: `linear-gradient(135deg, ${theme.palette.success.main}08, ${theme.palette.success.main}04)`,
                         borderRadius: 3, 
-                        border: `1px solid ${ipConfig.color}25`,
+                        border: `1px solid ${theme.palette.success.main}25`,
                         position: 'relative',
                         overflow: 'hidden',
                         '&::before': {
@@ -347,7 +374,7 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                             left: 0,
                             width: '100%',
                             height: 2,
-                            background: `linear-gradient(90deg, ${ipConfig.color}, transparent)`,
+                            background: `linear-gradient(90deg, ${theme.palette.success.main}, transparent)`,
                         }
                     }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -359,38 +386,41 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                                     width: 45,
                                     height: 45,
                                     borderRadius: 2,
-                                    background: `linear-gradient(135deg, ${ipConfig.color}20, ${ipConfig.color}10)`,
-                                    color: ipConfig.color,
-                                    border: `1px solid ${ipConfig.color}30`,
+                                    background: `linear-gradient(135deg, ${theme.palette.success.main}20, ${theme.palette.success.main}10)`,
+                                    color: theme.palette.success.main,
+                                    border: `1px solid ${theme.palette.success.main}30`,
                                 }}
                             >
-                                {React.cloneElement(ipConfig.icon, { fontSize: 'medium' })}
+                                <AccountIcon fontSize="medium" />
                             </Box>
-                            <Box sx={{ flexGrow: 1 }}>
+                            
+                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-                                    <SignalIcon sx={{ fontSize: 14, color: ipConfig.color }} />
+                                    <VerifiedUserIcon sx={{ fontSize: 14, color: theme.palette.success.main }} />
                                     <Typography
                                         variant="caption"
                                         sx={{
-                                            color: ipConfig.color,
+                                            color: theme.palette.success.main,
                                             fontWeight: 600,
                                             fontSize: '0.8rem',
                                         }}
                                     >
-                                        {ipConfig.type} Network
+                                        Chủ sở hữu máy
                                     </Typography>
                                 </Box>
+                                
+                                {/* Owner UserID */}
                                 <Typography
-                                    variant="h6"
+                                    variant="body2"
                                     sx={{
-                                        fontWeight: 700,
-                                        color: ipConfig.color,
                                         fontFamily: 'monospace',
-                                        fontSize: '1.1rem',
-                                        letterSpacing: '0.5px',
+                                        fontSize: '0.95rem',
+                                        fontWeight: 700,
+                                        color: theme.palette.success.main,
+                                        wordBreak: 'break-all'
                                     }}
                                 >
-                                    {machine.ip || 'Chưa có IP'}
+                                    {machine.userId || 'Chưa xác định chủ sở hữu'}
                                 </Typography>
                             </Box>
                         </Box>
@@ -398,7 +428,7 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
 
                     {/* ENHANCED CONNECTION STATUS */}
                     <Box sx={{ 
-                        mb: 2, 
+                        mb: 1.5, 
                         p: 1.5, 
                         borderRadius: 3, 
                         background: isConnected 
@@ -437,17 +467,17 @@ const MachineStatusCard = ({ machine, user, onClick, onDelete }) => {
                                     fontWeight: 600,
                                     fontSize: '1rem'
                                 }}>
-                                    {isConnected ? 'Đã kết nối đến HMI' : 'Chưa kết nối đến HMI'}
+                                    {isConnected ? 'Đã kết nối MQTT' : 'Chưa kết nối MQTT'}
                                 </Typography>
                                 <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-                                    {isConnected ? 'Truyền thông ổn định' : 'Kiểm tra kết nối mạng'}
+                                    {isConnected ? 'Broker communication stable' : 'Kiểm tra MQTT broker'}
                                 </Typography>
                             </Box>
                         </Box>
                     </Box>
 
                     {/* LAST UPDATE WITH ENHANCED STYLING */}
-                    <Box sx={{ mt: 'auto', mb: 2 }}>
+                    <Box sx={{ mt: 'auto', mb: 1.5 }}>
                         {machine.lastUpdate ? (
                             <Box sx={{ 
                                 display: 'flex', 

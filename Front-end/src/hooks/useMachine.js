@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { getMachineByIp } from '../api/machineAPI';
+import { getMachineByMachineId } from '../api/machineAPI';
 
-export const useMachine = (ip) => {
+export const useMachine = (machineId) => {
     const [machine, setMachine] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -10,32 +10,35 @@ export const useMachine = (ip) => {
         const fetchMachine = async () => {
             try {
                 setLoading(true);
-                console.log(`🔍 Fetching machine details for IP: ${ip}`);
+                setError(null);
+                console.log(`🔍 Fetching machine details for machineId: ${machineId}`);
                 
-                const result = await getMachineByIp(ip);
-                if (result.success) {
+                const result = await getMachineByMachineId(machineId);
+                
+                if (result.success && result.data) {
                     setMachine(result.data);
-                    setError(null);
-                    console.log(`Machine loaded:`, result.data.name);
+                    console.log(`✅ Machine found:`, result.data.name);
                 } else {
-                    setError(result.message);
-                    console.error(`Failed to load machine:`, result.message);
+                    setError(result.message || 'Không tìm thấy máy');
+                    setMachine(null);
+                    console.error(`❌ Failed to load machine:`, result.message);
                 }
             } catch (err) {
                 setError('Lỗi khi tải thông tin máy');
-                console.error('Error fetching machine:', err);
+                setMachine(null);
+                console.error('❌ Error fetching machine:', err);
             } finally {
                 setLoading(false);
             }
         };
 
-        if (ip) {
+        if (machineId) {
             fetchMachine();
         } else {
-            setError('IP không hợp lệ');
+            setError('Machine ID không hợp lệ');
             setLoading(false);
         }
-    }, [ip]);
+    }, [machineId]);
 
     return { machine, loading, error };
 };

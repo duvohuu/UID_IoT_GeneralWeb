@@ -107,11 +107,16 @@ const StatusPage = ({ user }) => {
 
     // Event handlers
     const handleMachineClick = (machine) => {
-        console.log("Điều hướng đến chi tiết máy:", machine.name);
+        console.log("Điều hướng đến chi tiết máy:", machine.name, "machineId:", machine.machineId);
         if (machine.type === 'Powder Filling Machine') {
-            navigate(`/powder/${machine.ip}`);
+            navigate(`/powder/${machine.machineId}`);
+        } else if (machine.type === 'CNC Machine') {
+            navigate(`/cnc/${machine.machineId}`);
+        } else if (machine.type === 'Salt Filling Machine') {
+            navigate(`/salt/${machine.machineId}`);
         } else {
-            navigate(`/salt/${machine.ip}`);
+            // Fallback cho các loại máy khác
+            navigate(`/machine/${machine.machineId}`);
         }
     };
 

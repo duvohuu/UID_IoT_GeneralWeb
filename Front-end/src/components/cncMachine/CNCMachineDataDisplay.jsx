@@ -14,9 +14,9 @@ import {
     Close as CloseIcon,
     Download as DownloadIcon 
 } from '@mui/icons-material';
-import { MONITORING_DATA_CONFIG, ADMIN_DATA_CONFIG } from '../../config/saltMachineConfig';
+import { MONITORING_DATA_CONFIG, ADMIN_DATA_CONFIG } from '../../config/CNCMachineConfig';
 
-const SaltMachineDataDisplay = ({ 
+const CNCMachineDataDisplay = ({ 
     selectedShiftData, 
     user, 
     workShifts, 
@@ -140,7 +140,7 @@ const SaltMachineDataDisplay = ({
         if (!displayData) {
             return (
                 <Card sx={{ 
-                    border: '2px dashed', 
+                   border: '2px dashed', 
                     borderColor: (theme) => theme.palette.mode === 'dark' 
                         ? 'rgba(255, 255, 255, 0.23)'  // Dark mode: border sáng hơn
                         : 'grey.300',                   // Light mode: border gốc
@@ -274,14 +274,14 @@ const SaltMachineDataDisplay = ({
                                     </Typography>
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                                    <Typography variant="caption" color="text.secondary">Hiệu suất ca làm việc</Typography>
+                                    <Typography variant="caption" color="text.secondary">Thời gian làm việc</Typography>
                                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
                                         {(() => {
-                                            const eff = displayData.shiftInfo?.efficiency;
+                                            const eff = displayData.shiftInfo?.duration;
                                             if (eff === null || eff === undefined) {
                                                 return 'Chưa có dữ liệu';
                                             }
-                                            return `${Number(eff).toFixed(2)} kg/h`;
+                                            return `${(Number(eff)/60).toFixed(2)} giờ`;
                                         })()}
                                     </Typography>
                                 </Grid>
@@ -382,4 +382,4 @@ const SaltMachineDataDisplay = ({
     );
 };
 
-export default SaltMachineDataDisplay;
+export default CNCMachineDataDisplay;

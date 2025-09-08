@@ -22,10 +22,10 @@ import {
     Clear as ClearIcon,
     SelectAll as SelectAllIcon
 } from '@mui/icons-material';
-import SaltMachineCard from './SaltMachineCard';
-import SaltMachineFilter from './SaltMachineShiftFilter';
+import CNCMachineCard from './CNCMachineCard';
+import CNCMachineFilter from './CNCMachineShiftFilter';
 
-const SaltMachinePanel = ({ 
+const CNCMachinePanel = ({ 
     selectedShiftData,
     shiftsLoading,
     shiftFilter,
@@ -80,7 +80,7 @@ const SaltMachinePanel = ({
                 </Alert>
                 
                 {/* Filter component */}
-                <SaltMachineFilter 
+                <CNCMachineFilter 
                     shiftFilter={shiftFilter}
                     onShiftFilterChange={onShiftFilterChange}
                 />
@@ -181,7 +181,7 @@ const SaltMachinePanel = ({
                                         display: 'block' 
                                     }}
                                 >
-                                    <SaltMachineCard 
+                                    <CNCMachineCard 
                                         shift={shift} 
                                         onClick={onShiftClick}
                                         isSelected={selectedShiftData?._id === shift._id}
@@ -220,4 +220,4 @@ const SaltMachinePanel = ({
     );
 };
 
-export default SaltMachinePanel;
+export default CNCMachinePanel;

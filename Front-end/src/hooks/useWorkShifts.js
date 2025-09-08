@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getWorkShiftsBySaltMachine } from '../api/saltMachineAPI';
 import { getWorkShiftsByPowderMachine } from '../api/powderMachineAPI';
 
 export const useWorkShifts = (machineId, machineType) => {
@@ -16,8 +15,6 @@ export const useWorkShifts = (machineId, machineType) => {
         (machineId, params) => {
             if (machineType === 'Powder Filling Machine') {
                 return getWorkShiftsByPowderMachine(machineId, params);
-            } else {
-                return getWorkShiftsBySaltMachine(machineId, params);
             }
         },
         [machineType]

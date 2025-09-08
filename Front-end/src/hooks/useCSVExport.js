@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { MONITORING_DATA_CONFIG, ADMIN_DATA_CONFIG } from '../config/saltMachineConfig';
 import { MONITORING_DATA_CONFIG as POWDER_MONITOR, ADMIN_DATA_CONFIG as POWDER_ADMIN } from '../config/powderMachineConfig';
 
 // Helper cho Salt

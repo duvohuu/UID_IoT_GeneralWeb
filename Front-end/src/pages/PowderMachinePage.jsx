@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { useMachine } from '../hooks/useMachine';
 import { useWorkShifts } from '../hooks/useWorkShifts';
 import { useCSVExport } from '../hooks/useCSVExport';
-import { useSocket } from '../context/SocketContext';
 import { useMachineSocketEvents } from '../hooks/useSocketEvents';
 import MachineHeader from '../components/machine/MachineHeader';
 import MachineBasicInfo from '../components/machine/MachineBasicInfo';

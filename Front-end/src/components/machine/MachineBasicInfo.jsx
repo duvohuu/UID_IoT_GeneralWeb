@@ -10,13 +10,13 @@ const MachineBasicInfo = ({ machine }) => {
                 </Typography>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <Typography>
-                        <strong>IP:</strong> {machine.ip}
-                    </Typography>
-                    <Typography>
                         <strong>Loại máy:</strong> {machine.type}
                     </Typography>
                     <Typography>
-                        <strong>Vị trí:</strong> {machine.location}
+                        <strong>Chủ sở hữu:</strong> {machine.userId}
+                    </Typography>
+                    <Typography>
+                        <strong>ID:</strong> {machine.machineId}
                     </Typography>
                 </Box>
             </CardContent>

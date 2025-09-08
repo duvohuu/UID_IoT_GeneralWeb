@@ -6,7 +6,7 @@ import Header from './components/header/Header';
 import Sidebar from './components/layout/Sidebar';
 import StatusPage from './pages/StatusPage';
 import SettingPage from './pages/SettingPage';
-import SaltMachinePage from './pages/SaltMachinePage';
+import CNCMachinePage from './pages/CNCMachinePage';
 import PowderMachinePage from './pages/PowderMachinePage';
 import { SnackbarProvider } from './context/SnackbarContext';
 import { SocketProvider } from './context/SocketContext';
@@ -101,8 +101,8 @@ const App = () => {
                                 <Route path="/" element={<Navigate to="/status" replace />} />
                                 <Route path="/status" element={<StatusPage user={user} />} />
                                 <Route path="/setting" element={<SettingPage user={user} mode={mode} setMode={setMode} />} />
-                                <Route path="/salt/:ip" element={<SaltMachinePage user={user} />} />
-                                <Route path="/powder/:ip" element={<PowderMachinePage user={user} />} />
+                                <Route path="/powder/:machineId" element={<PowderMachinePage user={user} />} />
+                                <Route path="/cnc/:machineId" element={<CNCMachinePage user={user} />} />
                             </Routes>
                         </Box>
                     </Box>
