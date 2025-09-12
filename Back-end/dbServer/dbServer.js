@@ -14,7 +14,7 @@ import { corsMiddleware, loggingMiddleware, ipWhitelistMiddleware } from "./midd
 import internalUserRoutes from "./routes/internalUserRoutes.js";
 import internalMachineRoutes from "./routes/internalMachineRoutes.js";
 import internalNotificationRoutes from "./routes/internalNotificationRoutes.js";
-// import internalCNCMachineRoutes from "./routes/internalCNCMachineRoutes.js";
+import internalCNCMachineRoutes from "./routes/internalCNCMachineRoutes.js";
 
 // Import services - CHANGED FROM MODBUS TO MQTT
 import { mqttService } from "./services/mqttService.js";
@@ -45,7 +45,7 @@ app.use('/db/internal/*', ipWhitelistMiddleware);
 app.use('/db/internal/users', internalUserRoutes);
 app.use('/db/internal/machines', internalMachineRoutes);
 app.use('/db/internal/notifications', internalNotificationRoutes);
-// app.use("/api/cnc-machine", internalCNCMachineRoutes);
+app.use('/db/internal/cnc-machine', internalCNCMachineRoutes);
 
 // Health check
 app.get('/', (req, res) => {

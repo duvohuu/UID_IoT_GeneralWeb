@@ -1,46 +1,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Container, Grid, CircularProgress, Alert, Button, Typography, Box } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
 import { useMachine } from '../hooks/useMachine';
-import { useWorkShifts } from '../hooks/useWorkShifts';
-import { useCSVExport } from '../hooks/useCSVExport';
 import { useMachineSocketEvents } from '../hooks/useSocketEvents';
 import MachineHeader from '../components/machine/MachineHeader';
 import MachineBasicInfo from '../components/machine/MachineBasicInfo';
-import CNCMachineDataDisplay from '../components/cncMachine/CNCMachineDataDisplay';
 import CNCMachinePanel from '../components/cncMachine/CNCMachinePanel';
+import CNCMachineDataDisplay from '../components/cncMachine/CNCMachineDataDisplay';
 
 const CNCMachinePage = ({ user }) => {
     const { machineId } = useParams();
     const navigate = useNavigate();
-    const [selectedShifts, setSelectedShifts] = useState([]);
     const [machineRealtime, setMachineRealtime] = useState(null);
-    const { exportMultipleShifts, isExporting } = useCSVExport();
     
-     const {
+    const {
         machine,
         loading: machineLoading,
         error: machineError
     } = useMachine(machineId, 'machineId');
-    
-    const {
-        workShifts,
-        selectedShiftData,
-        shiftsLoading,
-        shiftFilter,
-        setShiftFilter,
-        filteredShifts,
-        userHasSelectedShift,
-        handleRefreshShifts,
-        handleShiftClick,
-        handleClearSelectedShift
-    } = useWorkShifts(machine?.machineId, machine?.type);
 
     // Socket event callbacks
     const handleMachineUpdate = useCallback((update) => {
-        console.log(`[${machine?.name}] Machine status updated:`, update);
+        console.log(`[${machine?.name}] CNC Machine status updated:`, update);
         setMachineRealtime(prevMachine => ({
             ...prevMachine,
             ...update,
@@ -50,9 +32,9 @@ const CNCMachinePage = ({ user }) => {
     }, [machine]);
 
     const handleShiftChange = useCallback((data) => {
-        console.log(`[${machine?.name}] Shift status changed:`, data);
-        handleRefreshShifts();
-    }, [machine, handleRefreshShifts]);
+        console.log(`[${machine?.name}] CNC data changed:`, data);
+        // CNC không có shift, có thể xử lý data change khác
+    }, [machine]);
 
     const { isConnected } = useMachineSocketEvents(machine, {
         onMachineUpdate: handleMachineUpdate,
@@ -65,41 +47,11 @@ const CNCMachinePage = ({ user }) => {
         }
     }, [machine]);
 
-    // Multi-select handlers
-    const handleShiftSelect = (shift, checked) => {
-        console.log('🔄 Shift select:', shift.shiftId, checked);
-        if (checked) {
-            setSelectedShifts(prev => [...prev, shift]);
-        } else {
-            setSelectedShifts(prev => prev.filter(s => s._id !== shift._id));
-        }
-    };
-
-    const handleSelectAllShifts = (shifts) => {
-        console.log('🔄 Select all shifts:', shifts.length);
-        setSelectedShifts(shifts);
-    };
-
-    const handleExportSelectedShifts = async () => {
-        if (selectedShifts.length === 0) {
-            alert('Vui lòng chọn ít nhất một ca để xuất!');
-            return;
-        }
-        
-        console.log('📤 Exporting shifts:', selectedShifts.map(s => s.shiftId));
-        await exportMultipleShifts(selectedShifts, user, machine);
-        setSelectedShifts([]);
-    };
-
-    useEffect(() => {
-        console.log('🔍 Selected shifts updated:', selectedShifts.length);
-    }, [selectedShifts]);
-
     if (machineLoading) {
         return (
             <Container maxWidth="lg" sx={{ mt: 4, display: 'flex', justifyContent: 'center' }}>
                 <CircularProgress />
-                <Typography sx={{ ml: 2 }}>Đang tải thông tin máy...</Typography>
+                <Typography sx={{ ml: 2 }}>Đang tải thông tin máy CNC...</Typography>
             </Container>
         );
     }
@@ -108,7 +60,7 @@ const CNCMachinePage = ({ user }) => {
         return (
             <Container maxWidth="lg" sx={{ mt: 4 }}>
                 <Alert severity="error" sx={{ mb: 2 }}>
-                    {machineError || 'Không tìm thấy thông tin máy'}
+                    {machineError || `Không tìm thấy máy CNC với ID: ${machineId}`}
                 </Alert>
                 <Button 
                     variant="contained" 
@@ -125,50 +77,25 @@ const CNCMachinePage = ({ user }) => {
         <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
             <MachineHeader machine={machineRealtime || machine} />
             
-            <Box sx={{ mb: 2, textAlign: 'center' }}>
-                <Typography 
-                    variant="caption" 
-                    sx={{ 
-                        color: isConnected ? 'success.main' : 'warning.main',
-                        fontWeight: 500
-                    }}
-                >
-                </Typography>
-            </Box>
-            
             <Grid container spacing={3}>
-                {/* Left Column */}
+                {/* Left Column - Thông tin máy và thống kê */}
                 <Grid size={{ xs: 3.8, md: 3.64 }}>
                     <MachineBasicInfo machine={machine} />
                     <CNCMachinePanel
                         machine={machine}
-                        workShifts={workShifts}
-                        selectedShiftData={selectedShiftData}
-                        shiftsLoading={shiftsLoading}
-                        shiftFilter={shiftFilter}
-                        filteredShifts={filteredShifts}
-                        onShiftClick={handleShiftClick}
-                        onRefreshShifts={handleRefreshShifts}
-                        onShiftFilterChange={setShiftFilter}
-                        onClearSelectedShift={handleClearSelectedShift}
-                        userHasSelectedShift={userHasSelectedShift}
-                        selectedShifts={selectedShifts}
-                        onShiftSelect={handleShiftSelect}
-                        onSelectAllShifts={handleSelectAllShifts}
-                        onExportSelectedShifts={handleExportSelectedShifts}
-                        isExporting={isExporting}
+                        machineRealtime={machineRealtime}
+                        isConnected={isConnected}
+                        user={user}
                     />
                 </Grid>
                 
-                {/* Right Column */}
+                {/* Right Column - Biểu đồ CNC */}
                 <Grid size={{ xs: 8.2, md: 8.36 }}>
                     <CNCMachineDataDisplay
                         machine={machine}
-                        selectedShiftData={selectedShiftData}
+                        machineRealtime={machineRealtime}
+                        isConnected={isConnected}
                         user={user}
-                        workShifts={workShifts}
-                        shiftsLoading={shiftsLoading}
-                        onClearSelectedShift={handleClearSelectedShift}
                     />
                 </Grid>
             </Grid>

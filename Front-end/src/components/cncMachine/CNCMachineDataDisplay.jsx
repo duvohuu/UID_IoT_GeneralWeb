@@ -1,384 +1,319 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
     Card, 
     CardContent, 
     Typography, 
     Box, 
-    Grid, 
-    Chip, 
-    Button, 
+    Button,
     Alert,
-    CircularProgress 
+    ToggleButton,
+    ToggleButtonGroup,
+    Chip,
+    LinearProgress
 } from '@mui/material';
 import { 
-    Close as CloseIcon,
-    Download as DownloadIcon 
+    Timeline as TimelineIcon,
+    PlayArrow as PlayIcon,
+    Pause as PauseIcon,
+    Refresh as RefreshIcon
 } from '@mui/icons-material';
-import { MONITORING_DATA_CONFIG, ADMIN_DATA_CONFIG } from '../../config/CNCMachineConfig';
+import { useCNCRealtime } from '../../hooks/useCNCRealtime';
+import { Line } from 'react-chartjs-2';
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend,
+    TimeScale
+} from 'chart.js';
+import 'chartjs-adapter-date-fns';
 
-const CNCMachineDataDisplay = ({ 
-    selectedShiftData, 
-    user, 
-    workShifts, 
-    shiftsLoading, 
-    onClearSelectedShift 
-}) => {
-    const isAdmin = user?.role === 'admin';
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend,
+    TimeScale
+);
 
-    const getStatusInfo = (status) => {
-        switch (status) {
-            case 'complete':
-                return { label: 'Hoàn thành', color: 'success', icon: '✅' };
-            case 'incomplete':
-                return { label: 'Chưa hoàn chỉnh', color: 'warning', icon: '⚠️' };
-            case 'paused':
-                return { label: 'Đang tạm dừng', color: 'error', icon: '🚨' };
-            case 'active':
-                return { label: 'Đang hoạt động', color: 'info', icon: '🔄' };
-            default:
-                return { label: status || 'Không xác định', color: 'default', icon: '❓' };
+const CNCMachineDataDisplay = ({ machine, machineRealtime, isConnected, user }) => {
+    const [timeRange, setTimeRange] = useState('1h');
+    const [isRecording, setIsRecording] = useState(true);
+    const [realtimeChartData, setRealtimeChartData] = useState({
+        workingCurrent: [],
+        totalCurrent: [],
+        status: []
+    });
+
+    const {
+        realtimeData,
+        historyData,
+        loading,
+        error,
+        refreshData
+    } = useCNCRealtime(machine?.machineId, timeRange);
+
+    // Cập nhật data cho biểu đồ realtime
+    useEffect(() => {
+        if (!isRecording || !realtimeData?.currentData) return;
+
+        const interval = setInterval(() => {
+            const now = new Date();
+            const currentData = realtimeData.currentData;
+
+            setRealtimeChartData(prev => {
+                const newData = {
+                    workingCurrent: [...prev.workingCurrent, { x: now, y: currentData.workingCurrent }],
+                    totalCurrent: [...prev.totalCurrent, { x: now, y: currentData.totalCurrent }],
+                    status: [...prev.status, { x: now, y: currentData.status }]
+                };
+
+                // Giới hạn 100 điểm cho mỗi dataset
+                Object.keys(newData).forEach(key => {
+                    if (newData[key].length > 100) {
+                        newData[key] = newData[key].slice(-100);
+                    }
+                });
+
+                return newData;
+            });
+        }, 2000); // Cập nhật mỗi 2 giây
+
+        return () => clearInterval(interval);
+    }, [isRecording, realtimeData]);
+
+    const handleTimeRangeChange = (event, newRange) => {
+        if (newRange !== null) {
+            setTimeRange(newRange);
         }
     };
 
-    // Get field value from WorkShift object
-    const getFieldValue = (data, key) => {
-        if (key.includes('.')) {
-            return key.split('.').reduce((obj, path) => obj?.[path], data) || 0;
-        } else if (key === 'loadcellConfigs') {
-            return data.loadcellConfigs || [];
-        } else if (key.startsWith('loadcell') && key.match(/^loadcell[1-4]$/)) {
-            const loadcellNumber = parseInt(key.replace('loadcell', ''));
-            const configs = data.loadcellConfigs || [];
-            return configs.find(config => config.loadcellId === loadcellNumber) || null;
-        } else {
-            return data[key] || 0;
-        }
+    const toggleRecording = () => {
+        setIsRecording(!isRecording);
     };
 
-    // Render field value
-    const renderFieldValue = (value, fieldConfig) => {
-        if (fieldConfig.type === 'status' && fieldConfig.values) {
-            return (
-                <Chip 
-                    label={fieldConfig.values[value]?.label || 'Không xác định'}
-                    color={fieldConfig.values[value]?.color || 'default'}
-                    size="small"
-                />
-            );
-        } else if (fieldConfig.type === 'loadcell_single') {
-            if (!value) {
-                return (
-                    <Box>
-                        <Typography variant="body2" color="warning.main">
-                            ⚠️ Chưa cấu hình
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                            Gain: 0, Offset: 0
-                        </Typography>
-                    </Box>
-                );
+    // Chart options
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'top',
+            },
+            title: {
+                display: true,
+                text: 'Dữ liệu CNC Realtime'
             }
-            
-            const isCalibrated = value.gain !== 0 || value.offset !== 0;
-            return (
-                <Box>
-                    <Typography 
-                        variant="body2" 
-                        sx={{ 
-                            fontWeight: 500,
-                            color: isCalibrated ? 'success.main' : 'warning.main'
-                        }}
-                    >
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                        Gain: <Typography component="span" variant="body1" sx={{ fontWeight: 500, color: 'text.primary' }}>
-                            {Number(value.gain || 0).toFixed(4)}
-                        </Typography>
-                    </Typography>
-
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                        Offset: <Typography component="span" variant="body1" sx={{ fontWeight: 500, color: 'text.primary' }}>
-                            {Number(value.offset || 0).toFixed(4)}
-                        </Typography>
-                    </Typography>
-                </Box>
-            );
-        } else if (fieldConfig.type === 'text') {
-            return value || 'Chưa xác định';
-        } else if (fieldConfig.type === 'percentage') {
-            return `${Number(value || 0).toFixed(1)}%`;
-        } else if (fieldConfig.type === 'interger') {
-            return `${Number(value || 0)} ${fieldConfig.unit || ''}`;
-        } else if (fieldConfig.type === 'float') {
-            return `${Number(value || 0).toFixed(2)} ${fieldConfig.unit || ''}`;
-            
-        }else {
-            return `${value || 0} ${fieldConfig.unit || ''}`;
+        },
+        scales: {
+            x: {
+                type: 'time',
+                time: {
+                    displayFormats: {
+                        second: 'HH:mm:ss'
+                    }
+                },
+                title: {
+                    display: true,
+                    text: 'Thời gian'
+                }
+            },
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Giá trị'
+                }
+            }
+        },
+        interaction: {
+            intersect: false,
+            mode: 'index'
         }
     };
 
-    const getDisplayData = (dataType = 'monitoring') => {
-        if (selectedShiftData) {
-            return {
-                title: dataType === 'monitoring' 
-                    ? `📊 Dữ liệu ca: ${selectedShiftData.shiftId}`
-                    : `🔧 Dữ liệu phát triển ca: ${selectedShiftData.shiftId}`,
-                isSelectedShift: true,
-                data: selectedShiftData,
-                shiftInfo: selectedShiftData,
-                statusInfo: getStatusInfo(selectedShiftData.status)
-            };
-        } else {
-            return null;
+    // Chart data
+    const chartData = {
+        datasets: [
+            {
+                label: 'Dòng hoạt động (A)',
+                data: realtimeChartData.workingCurrent,
+                borderColor: 'rgb(25, 118, 210)',
+                backgroundColor: 'rgba(25, 118, 210, 0.1)',
+                borderWidth: 2,
+                fill: false,
+                tension: 0.1
+            },
+            {
+                label: 'Tổng dòng điện (A)',
+                data: realtimeChartData.totalCurrent,
+                borderColor: 'rgb(156, 39, 176)',
+                backgroundColor: 'rgba(156, 39, 176, 0.1)',
+                borderWidth: 2,
+                fill: false,
+                tension: 0.1
+            },
+            {
+                label: 'Trạng thái',
+                data: realtimeChartData.status,
+                borderColor: 'rgb(76, 175, 80)',
+                backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                borderWidth: 2,
+                fill: false,
+                tension: 0.1,
+                yAxisID: 'y1'
+            }
+        ]
+    };
+
+    // Update chart options for dual y-axis
+    const enhancedChartOptions = {
+        ...chartOptions,
+        scales: {
+            ...chartOptions.scales,
+            y1: {
+                type: 'linear',
+                display: true,
+                position: 'right',
+                min: 0,
+                max: 3,
+                title: {
+                    display: true,
+                    text: 'Trạng thái (0-2)'
+                },
+                grid: {
+                    drawOnChartArea: false,
+                }
+            }
         }
     };
 
-    const renderUnifiedDataCard = (dataType, config, isAdminOnly = false) => {
-        const displayData = getDisplayData(dataType);
-        
-        // Placeholder khi không có data
-        if (!displayData) {
-            return (
-                <Card sx={{ 
-                   border: '2px dashed', 
-                    borderColor: (theme) => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.23)'  // Dark mode: border sáng hơn
-                        : 'grey.300',                   // Light mode: border gốc
-                    bgcolor: (theme) => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.08)'  // Dark mode: nền tối với alpha
-                        : 'grey.50',                    // Light mode: nền sáng
-                    mb: 2
-                }}>
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                        <Typography variant="h6" color="text.secondary" gutterBottom>
-                            {dataType === 'monitoring' ? '📊 Dữ liệu giám sát' : '🔧 Dữ liệu phát triển'}
-                        </Typography>
-                        
-                        {shiftsLoading ? (
-                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 2 }}>
-                                <CircularProgress size={20} />
-                                <Typography color="text.secondary">
-                                    Đang tải ca làm việc...
-                                </Typography>
-                            </Box>
-                        ) : workShifts.length === 0 ? (
-                            <>
-                                <Typography color="text.secondary" sx={{ mb: 2 }}>
-                                    Chưa có ca làm việc nào được ghi nhận
-                                </Typography>
-                                <Typography variant="caption" color="text.disabled">
-                                    Dữ liệu sẽ hiển thị khi có ca làm việc mới
-                                </Typography>
-                            </>
-                        ) : (
-                            <>
-                                <Typography color="text.secondary" sx={{ mb: 2 }}>
-                                    Chọn ca làm việc bên trái để xem dữ liệu chi tiết
-                                </Typography>
-                                <Typography variant="caption" color="text.disabled">
-                                    Click vào bất kỳ ca nào trong danh sách để hiển thị data
-                                </Typography>
-                            </>
-                        )}
-                        
-                        {isAdminOnly && (
-                            <Chip 
-                                label="Admin Only" 
-                                size="small" 
-                                color="secondary" 
-                                sx={{ mt: 1 }}
-                            />
-                        )}
-                    </CardContent>
-                </Card>
-            );
-        }
-        
+    if (loading && !realtimeData) {
         return (
-            <Card sx={{ 
-                mb: 2, 
-                border: 2, 
-                borderColor: 'primary.main'
-            }}>
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
+                <LinearProgress sx={{ width: '100%' }} />
+                <Typography sx={{ ml: 2 }}>Đang tải dữ liệu CNC...</Typography>
+            </Box>
+        );
+    }
+
+    return (
+        <Box>
+            {/* Biểu đồ Realtime */}
+            <Card sx={{ mb: 2 }}>
                 <CardContent>
-                    {/* Header với title và controls */}
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                            <TimelineIcon sx={{ color: 'primary.main' }} />
                             <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                                {displayData.title}
+                                Dữ liệu CNC Realtime - {machine?.name}
                             </Typography>
-                            
-                            {isAdminOnly && (
-                                <Chip label="Admin Only" size="small" color="secondary" />
-                            )}
-                            
-                            {displayData.statusInfo && (
-                                <Chip 
-                                    label={displayData.statusInfo.label}
-                                    color={displayData.statusInfo.color}
-                                    size="small"
-                                    icon={<span>{displayData.statusInfo.icon}</span>}
-                                />
-                            )}
+                            <Chip 
+                                label={isRecording ? 'Đang ghi' : 'Đã dừng'}
+                                color={isRecording ? 'success' : 'error'}
+                                size="small"
+                                icon={isRecording ? <PlayIcon /> : <PauseIcon />}
+                            />
                         </Box>
                         
-                        <Box sx={{ display: 'flex', gap: 1 }}>                            
+                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                            <ToggleButtonGroup
+                                value={timeRange}
+                                exclusive
+                                onChange={handleTimeRangeChange}
+                                size="small"
+                            >
+                                <ToggleButton value="5m">5m</ToggleButton>
+                                <ToggleButton value="15m">15m</ToggleButton>
+                                <ToggleButton value="30m">30m</ToggleButton>
+                                <ToggleButton value="1h">1h</ToggleButton>
+                            </ToggleButtonGroup>
+                            
                             <Button
                                 variant="outlined"
                                 size="small"
-                                startIcon={<CloseIcon />}
-                                onClick={onClearSelectedShift}
-                                sx={{ minWidth: 'auto' }}
+                                startIcon={isRecording ? <PauseIcon /> : <PlayIcon />}
+                                onClick={toggleRecording}
+                                color={isRecording ? 'warning' : 'success'}
                             >
-                                Bỏ chọn ca
+                                {isRecording ? 'Dừng' : 'Bắt đầu'}
+                            </Button>
+                            
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                startIcon={<RefreshIcon />}
+                                onClick={refreshData}
+                            >
+                                Làm mới
                             </Button>
                         </Box>
                     </Box>
 
-                    {/* Thông tin cơ bản ca với safe formatting */}
-                    {dataType === 'monitoring' && (
-                        <Box sx={{ 
-                            mb: 3, 
-                            p: 2, 
-                            bgcolor: (theme) => theme.palette.mode === 'dark' 
-                                ? 'rgba(255, 255, 255, 0.05)' 
-                                : 'grey.50', 
-                            borderRadius: 1 
-                        }}>
-                            <Grid container spacing={2}>
-                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                                    <Typography variant="caption" color="text.secondary">Thời gian bắt đầu</Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                        {new Date (displayData.shiftInfo.timeTracking.shiftStartTime).toLocaleString('vi-VN')}
-                                    </Typography>
-                                </Grid>
-                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                                    <Typography variant="caption" color="text.secondary">Thời gian kết thúc</Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                         {new Date (displayData.shiftInfo.timeTracking.shiftEndTime).toLocaleString('vi-VN')}
-                                    </Typography>
-                                </Grid>
-                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                                    <Typography variant="caption" color="text.secondary">Thời gian dừng</Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                         {(() => {
-                                            const pausedTime = displayData.shiftInfo.timeTracking.shiftPausedTime;
-                                            if (pausedTime === 0 || pausedTime === null || pausedTime === undefined) {
-                                                return '0 phút';
-                                            }
-                                            if (typeof pausedTime === 'number') {
-                                                const roundedTime = Math.round(pausedTime * 10) / 10;
-                                                return `${roundedTime} phút`;
-                                            }
-                                         })()}
-                                    </Typography>
-                                </Grid>
-                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                                    <Typography variant="caption" color="text.secondary">Thời gian làm việc</Typography>
-                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                        {(() => {
-                                            const eff = displayData.shiftInfo?.duration;
-                                            if (eff === null || eff === undefined) {
-                                                return 'Chưa có dữ liệu';
-                                            }
-                                            return `${(Number(eff)/60).toFixed(2)} giờ`;
-                                        })()}
-                                    </Typography>
-                                </Grid>
-                            </Grid>
-                        </Box>
-                    )}
+                    {/* Thời gian cập nhật cuối */}
+                    <Typography variant="caption" color="text.secondary">
+                        Cập nhật lần cuối: {realtimeData?.currentData?.timeStamp || 'N/A'}
+                    </Typography>
 
-                    {/* Data reliability warning */}
-                    {(displayData.shiftInfo.status === 'incomplete' || displayData.shiftInfo.status === 'interrupted') && (
-                        <Alert 
-                            severity={displayData.shiftInfo.status === 'incomplete' ? 'warning' : 'error'} 
-                            sx={{ mb: 2 }}
-                        >
-                            {displayData.shiftInfo.status === 'incomplete' 
-                                ? '⚠️ Dữ liệu ca chưa hoàn chỉnh - có thể chưa được cập nhật đầy đủ'
-                                : '🚨 Ca bị gián đoạn - dữ liệu có thể không chính xác'
-                            }
-                        </Alert>
-                    )}
-                    
-                    {/* Render data fields với helper functions */}
-                    <Grid container spacing={2}>
-                        {Object.entries(config).map(([key, fieldConfig]) => {
-                            const value = getFieldValue(displayData.data, key);
-                            const IconComponent = fieldConfig.icon;
-                            
-                            return (
-                                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={key}>
-                                    <Box sx={{ 
-                                        p: 2, 
-                                        border: 1, 
-                                        borderColor: 'divider', 
-                                        borderRadius: 2,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 2
-                                    }}>
-                                        <IconComponent sx={{ color: 'primary.main' }} />
-                                        <Box sx={{ flexGrow: 1 }}>
-                                            <Typography variant="caption" color="text.secondary">
-                                                {fieldConfig.title}
-                                            </Typography>
-                                            <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                                                {renderFieldValue(value, fieldConfig)}
-                                            </Typography>
-                                            
-                                            {/* Range info */}
-                                            {fieldConfig.range && (
-                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                                    Phạm vi: {fieldConfig.range}
-                                                </Typography>
-                                            )}
-                                        </Box>
-                                    </Box>
-                                </Grid>
-                            );
-                        })}
-                    </Grid>
+                    {/* Biểu đồ */}
+                    <Box sx={{ height: 500, mt: 2 }}>
+                        {realtimeChartData.workingCurrent.length > 0 ? (
+                            <Line data={chartData} options={enhancedChartOptions} />
+                        ) : (
+                            <Box sx={{ 
+                                display: 'flex', 
+                                justifyContent: 'center', 
+                                alignItems: 'center', 
+                                height: '100%',
+                                flexDirection: 'column',
+                                gap: 2
+                            }}>
+                                <Typography variant="h6" color="text.secondary">
+                                    {isRecording ? 'Đang chờ dữ liệu CNC...' : 'Biểu đồ đã dừng'}
+                                </Typography>
+                                <Typography variant="body2" color="text.disabled">
+                                    {isRecording 
+                                        ? 'Dữ liệu sẽ xuất hiện khi máy CNC gửi thông tin'
+                                        : 'Bấm "Bắt đầu" để tiếp tục ghi dữ liệu'
+                                    }
+                                </Typography>
+                            </Box>
+                        )}
+                    </Box>
                 </CardContent>
             </Card>
-        );
-    };
 
-    return (
-        <>
-            {/* Monitoring Data - All users can view */}
-            {renderUnifiedDataCard(
-                'monitoring', 
-                MONITORING_DATA_CONFIG, 
-                false
+            {/* Cảnh báo kết nối */}
+            {!isConnected && (
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                    ⚠️ Mất kết nối với máy CNC. Dữ liệu có thể không được cập nhật.
+                </Alert>
             )}
 
-            {/* Admin Data - Only admin can view */}
-            {isAdmin ? (
-                renderUnifiedDataCard(
-                    'admin', 
-                    ADMIN_DATA_CONFIG, 
-                    true
-                )
-            ) : (
-                /* Access Denied for Non-Admin */
-                <Card sx={{ 
-                    border: '2px dashed', 
-                    borderColor: 'grey.300',
-                    bgcolor: 'grey.50'
-                }}>
-                    <CardContent sx={{ textAlign: 'center', py: 4 }}>
-                        <Typography variant="h6" color="text.secondary" gutterBottom>
-                            🔒 Dữ liệu phát triển
+            {/* Hướng dẫn */}
+            <Card>
+                <CardContent>
+                    <Alert severity="info">
+                        <Typography variant="body2" sx={{ mb: 1 }}>
+                            <strong>📋 Hướng dẫn đọc dữ liệu CNC:</strong>
                         </Typography>
-                        <Typography color="text.secondary">
-                            Chỉ quản trị viên mới có thể xem dữ liệu chi tiết này.
+                        <Typography variant="body2" component="div">
+                            • <strong>🔴 Đèn đỏ (0):</strong> Đầu công tác chưa hoạt động<br/>
+                            • <strong>🟡 Đèn vàng (1):</strong> Đầu công tác hoạt động nhưng chưa có tải<br/>
+                            • <strong>🟢 Đèn xanh (2):</strong> Đầu công tác hoạt động và có tải<br/>
+                            • <strong>⚡ Dòng điện:</strong> Được đo bằng Ampere (A), cập nhật mỗi 2 giây
                         </Typography>
-                    </CardContent>
-                </Card>
-            )}
-        </>
+                    </Alert>
+                </CardContent>
+            </Card>
+        </Box>
     );
 };
 

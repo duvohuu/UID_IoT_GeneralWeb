@@ -1,7 +1,7 @@
 import mqtt from 'mqtt';
 import CNCMachine from "../models/CNCMachine.js";
 import Machine from "../models/Machine.js"; 
-import { MQTT_CONFIG, POLLING_CONFIG } from "../config/mqtt.js";
+import { MQTT_CONFIG, POLLING_CONFIG, MQTT_HELPERS } from "../config/mqtt.js"; 
 import { cncMachineService } from './CNCMachineService.js';
 
 class MQTTService {
@@ -141,6 +141,10 @@ class MQTTService {
 
     async setupSubscriptions() {
         try {
+            const cncTopics = [
+                MQTT_CONFIG.topics.cncMachines,  
+            ];
+
             // Static topics from config
             const staticTopics = [
                 MQTT_CONFIG.topics.cncData,
@@ -151,8 +155,7 @@ class MQTTService {
             // Dynamic topics from Machine database
             const dynamicTopics = await this.loadMachineTopics();
 
-            // Combine all topics
-            const allTopics = [...staticTopics, ...dynamicTopics];
+            const allTopics = [...cncTopics, ...staticTopics, ...dynamicTopics];
 
             // Subscribe to all topics
             allTopics.forEach(topic => {
@@ -221,7 +224,34 @@ class MQTTService {
             
             console.log(`📨 MQTT Message received on ${topic}:`, data);
 
-            // Extract machineId from topic or data
+            if (MQTT_HELPERS.isCNCMachineTopic(topic)) {
+                const machineId = MQTT_HELPERS.getMachineIdFromTopic(topic);
+                console.log(`🏭 Processing CNC message for machine: ${machineId}`);
+                
+                // Ensure data has machineId
+                if (!data.machineId) {
+                    data.machineId = machineId;
+                }
+
+                // Validate machineId consistency
+                if (data.machineId !== machineId) {
+                    console.warn(`⚠️ MachineId mismatch: topic=${machineId}, data=${data.machineId}. Using topic machineId.`);
+                    data.machineId = machineId; 
+                }
+
+                // Route to CNC service
+                setImmediate(async () => {
+                    try {
+                        await cncMachineService.handleMQTTData(data, machineId, topic);
+                        this.updateMachineHeartbeat(machineId);
+                        console.log(`✅ CNC data processed for machine: ${machineId}`);
+                    } catch (error) {
+                        console.error(`❌ Error processing CNC data for ${machineId}:`, error.message);
+                    }
+                });
+                return;
+            }
+
             const machineId = this.extractMachineIdFromTopic(topic, data);
 
             // Route messages to CNCMachineService based on topic
@@ -274,6 +304,7 @@ class MQTTService {
     updateMachineHeartbeat(machineId) {
         if (machineId) {
             this.machineLastHeartbeat.set(machineId, new Date());
+            console.log(`💓 Updated heartbeat for machine: ${machineId}`);
         }
     }
 

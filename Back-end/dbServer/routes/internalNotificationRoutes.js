@@ -8,9 +8,9 @@ import {
 
 const router = express.Router();
 
-router.get('/', getNotifications);                           // GET /
-router.delete('/:id', deleteNotification);                  // DELETE /:id
-router.post('/machine-error', createMachineErrorNotification);      // POST /machine-error
-router.post('/incomplete-shift', createIncompleteShiftNotification); // POST /incomplete-shift
+router.get('/', getNotifications);                           
+router.delete('/:id', deleteNotification);                  
+router.post('/machine-error', createMachineErrorNotification);      
+router.post('/incomplete-shift', createIncompleteShiftNotification); 
 
 export default router;

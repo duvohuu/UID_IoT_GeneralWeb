@@ -29,8 +29,8 @@ const CONFIG = {
     
     // Thông tin máy mới
     machine: {
-        machineId: 'CNC001',           
-        name: 'Máy CNC 001',  
+        machineId: 'CNC002',           
+        name: 'Máy CNC 002',  
         baseTopic: 'UID/CNC',          
         port: 1883,            
         location: 'UID Lab',      

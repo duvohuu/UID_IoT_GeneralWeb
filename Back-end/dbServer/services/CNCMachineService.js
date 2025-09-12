@@ -4,45 +4,74 @@ import { mainServerSyncService } from "./mainServerSyncService.js";
 class CNCMachineService {
     constructor() {
         this.lastMachinesStatus = new Map(); 
+        this.machineCache = new Map(); 
     }
 
     // ========================================
-    // MQTT MESSAGE HANDLERS - Entry points from MQTT
+    // MQTT MESSAGE HANDLERS 
     // ========================================
-    async handleMQTTData(data) {
+    async handleMQTTData(data, machineId, topic) {
         try {
             if (!this.validateCNCData(data)) {
                 console.warn('⚠️ Invalid CNC data format:', data);
                 return;
             }
 
-            console.log('🔧 Processing CNC data:', data);
+            console.log(`🔧 Processing CNC data for machine: ${machineId}`, data);
 
-            // Find or create machine
-            let activeCNCMachine = await this.findOrCreateMachine(data);
+            // ✅ CHANGE: Chỉ tìm machine đã tồn tại, KHÔNG tạo mới
+            const existingMachine = await this.findExistingMachine(machineId);
             
+            if (!existingMachine) {
+                console.warn(`🚫 Machine ${machineId} not found in database. Skipping data processing.`);
+                console.warn(`💡 Please create machine ${machineId} in the system first before sending data.`);
+                return; // ✅ Skip processing if machine doesn't exist
+            }
+
             // Process data using existing tracking logic
-            await this.handleTracking(activeCNCMachine, data);
+            await this.handleTracking(existingMachine, data);
+
+            console.log(`✅ Data processed for existing machine: ${machineId}`);
 
         } catch (error) {
             console.error('❌ Error processing CNC data:', error.message);
         }
     }
 
-    async handleMQTTStatus(data) {
+    async handleMQTTStatus(data, machineId, topic) {
         try {
-            console.log('📊 Processing CNC status:', data);
+            console.log(`📊 Processing CNC status for machine: ${machineId}`, data);
+            
+            // ✅ CHANGE: Chỉ xử lý status cho machine đã tồn tại
+            const existingMachine = await this.findExistingMachine(machineId);
+            
+            if (!existingMachine) {
+                console.warn(`🚫 Machine ${machineId} not found. Skipping status update.`);
+                return;
+            }
+
             // Additional status processing logic can be added here
+            console.log(`✅ Status processed for existing machine: ${machineId}`);
 
         } catch (error) {
             console.error('❌ Error processing CNC status:', error.message);
         }
     }
 
-    async handleMQTTHeartbeat(data) {
+    async handleMQTTHeartbeat(data, machineId, topic) {
         try {
-            console.log('💓 Processing CNC heartbeat:', data);
+            console.log(`💓 Processing CNC heartbeat for machine: ${machineId}`, data);
+            
+            // ✅ CHANGE: Chỉ xử lý heartbeat cho machine đã tồn tại
+            const existingMachine = await this.findExistingMachine(machineId);
+            
+            if (!existingMachine) {
+                console.warn(`🚫 Machine ${machineId} not found. Skipping heartbeat update.`);
+                return;
+            }
+
             // Additional heartbeat processing logic can be added here
+            console.log(`✅ Heartbeat processed for existing machine: ${machineId}`);
 
         } catch (error) {
             console.error('❌ Error processing CNC heartbeat:', error.message);
@@ -50,71 +79,61 @@ class CNCMachineService {
     }
 
     // ========================================
-    // MACHINE MANAGEMENT
+    // MACHINE MANAGEMENT 
     // ========================================
-    async findOrCreateMachine(data, machineId = null, topic = null) {
-        // Try to find existing CNC machine by machineId
-        const targetMachineId = machineId || data.machineId || 'CNC001';
-        
-        let activeCNCMachine = await CNCMachine.findOne({ 
-            machineId: targetMachineId,
-            status: 'monitoring'
-        }).sort({ 'timeTracking.firstSeenTime': -1 });
-
-        if (!activeCNCMachine) {
-            console.log(`🔄 No active CNC machine found for ${targetMachineId}, creating default...`);
-            
-            // Try to get machine info from Machine collection by topic
-            let machineInfo = null;
-            if (topic) {
-                machineInfo = await Machine.findOne({ topic: topic });
+    async findExistingMachine(machineId) {
+        try {
+            if (this.machineCache.has(machineId)) {
+                const cachedMachine = this.machineCache.get(machineId);
+                // Verify cache is still valid
+                const dbMachine = await CNCMachine.findOne({ machineId });
+                if (dbMachine) {
+                    return cachedMachine;
+                } else {
+                    // Remove from cache if not in DB
+                    this.machineCache.delete(machineId);
+                }
             }
-            
-            activeCNCMachine = new CNCMachine({
-                machineType: 'CNC Machine',
-                machineId: targetMachineId,
-                machineName: machineInfo?.name || `CNC Machine ${targetMachineId}`,
-                userId: machineInfo?.userId || 'auto_created',
-                operatorName: 'Auto Operator',
-                machineNumber: this.extractMachineNumber(targetMachineId),
-                status: 'monitoring',
-                topic: topic, // ← Store topic in CNC machine record
-                currentData: {
-                    timeStamp: data.timeStamp,
-                    status: data.status,
-                    workingCurrent: data.workingCurrent,
-                    totalCurrent: data.totalCurrent
-                },
-                timeTracking: {
-                    firstSeenTime: new Date(),
-                    lastSeenTime: new Date()
-                },
-                config: {
-                    dataRetentionDays: 30,
-                    alertThresholds: {
-                        maxWorkingCurrent: 10.0,
-                        maxTotalCurrent: 20.0
-                    },
-                    publishInterval: 5000
-                },
-                statistics: {
-                    totalOperatingHours: 0,
-                    totalWorkingHours: 0,
-                    averageWorkingCurrent: 0,
-                    averageTotalCurrent: 0,
-                    efficiency: 0,
-                    uptime: 0,
-                    totalDataPoints: 0
-                },
-                dataHistory: [],
-                alerts: []
-            });
 
-            await activeCNCMachine.save();
-            console.log(`✅ Auto-created CNC machine: ${activeCNCMachine.machineName} (Topic: ${topic})`);
+            const existingMachine = await CNCMachine.findOne({ 
+                machineId: machineId
+            }).sort({ 'timeTracking.firstSeenTime': -1 });
+
+            if (existingMachine) {
+                console.log(`✅ Found existing CNC machine: ${machineId}`);
+                this.machineCache.set(machineId, existingMachine);
+                return existingMachine;
+            } else {
+                console.log(`❌ CNC machine ${machineId} not found in database`);
+                return null;
+            }
+
+        } catch (error) {
+            console.error(`❌ Error finding machine ${machineId}:`, error.message);
+            return null;
         }
+    }
 
-        return activeCNCMachine;
+    async isMachineRegistered(machineId) {
+        try {
+            const machine = await CNCMachine.findOne({ machineId });
+            return !!machine;
+        } catch (error) {
+            console.error(`❌ Error checking machine registration for ${machineId}:`, error.message);
+            return false;
+        }
+    }
+
+    async getRegisteredMachines() {
+        try {
+            const machines = await CNCMachine.find({}).select('machineId machineName status');
+            console.log(`📋 Found ${machines.length} registered CNC machines:`, 
+                machines.map(m => `${m.machineId} (${m.status})`));
+            return machines;
+        } catch (error) {
+            console.error('❌ Error getting registered machines:', error.message);
+            return [];
+        }
     }
 
     extractMachineNumber(machineId) {
@@ -162,18 +181,8 @@ class CNCMachineService {
         console.log(`Total Current: ${data.totalCurrent}A`);
 
         try {
-            // Find or create a single continuous monitoring record
-            let continuousRecord = await CNCMachine.findOne({ 
-                machineId: machine.machineId,
-                status: 'monitoring' // Special status for continuous monitoring
-            });
-
-            if (continuousRecord) {
-                await this.updateContinuousRecord(continuousRecord, data);
-            } else {
-                console.log(`[CNC-${machine.machineId}] CREATING new continuous record`);
-                await this.createContinuousRecord(machine, data);
-            }
+            // ✅ CHANGE: Sử dụng machine đã tìm thấy để update
+            await this.updateContinuousRecord(machine, data);
             
         } catch (error) {
             console.error(`[CNC-${machine.machineId}] Error processing continuous data:`, error.message);
@@ -183,65 +192,7 @@ class CNCMachineService {
     }
 
     // ========================================
-    // CREATE CONTINUOUS MONITORING RECORD
-    // ========================================
-    async createContinuousRecord(machine, data) {
-        try {
-            // Generate unique monitoring ID
-            const timestamp = Date.now();
-            const monitoringId = `CNC${machine.machineNumber || '001'}_MONITOR_${timestamp}`;
-
-            const newRecord = new CNCMachine({
-                machineType: 'CNC Machine',
-                machineId: machine.machineId,
-                machineName: machine.machineName || `CNC Machine ${machine.machineNumber || '001'}`,
-                userId: machine.userId || 'auto_created',
-                operatorName: 'Continuous Monitor',
-                machineNumber: machine.machineNumber || 1,
-                status: 'monitoring', // Special status for continuous monitoring
-                currentData: {
-                    timeStamp: data.timeStamp,
-                    status: data.status,
-                    workingCurrent: data.workingCurrent,
-                    totalCurrent: data.totalCurrent
-                },
-                timeTracking: {
-                    firstSeenTime: new Date(),
-                    lastSeenTime: new Date()
-                },
-                config: {
-                    dataRetentionDays: 30,
-                    alertThresholds: {
-                        maxWorkingCurrent: 10.0,
-                        maxTotalCurrent: 20.0
-                    },
-                    publishInterval: 5000
-                },
-                statistics: {
-                    totalOperatingHours: 0,
-                    totalWorkingHours: 0,
-                    averageWorkingCurrent: 0,
-                    averageTotalCurrent: 0,
-                    efficiency: 0,
-                    uptime: 0,
-                    totalDataPoints: 1
-                },
-                dataHistory: [],
-                alerts: []
-            });
-
-            await newRecord.save();
-            console.log(`[CNC-${machine.machineId}] ✅ Created continuous monitoring record: ${monitoringId}`);
-
-            return newRecord;
-        } catch (error) {
-            console.error(`[CNC-${machine.machineId}] Error creating continuous record:`, error.message);
-            throw error;
-        }
-    }
-
-    // ========================================
-    // UPDATE CONTINUOUS MONITORING RECORD
+    // UPDATE CONTINUOUS MONITORING RECORD 
     // ========================================
     async updateContinuousRecord(record, data) {
         try {
@@ -278,7 +229,13 @@ class CNCMachineService {
 
             await record.save();
 
+            // ✅ Update cache
+            this.machineCache.set(record.machineId, record);
+
+            console.log(`✅ Updated existing machine record: ${record.machineId}`);
+
         } catch (error) {
+            console.error(`❌ Error updating record for ${record.machineId}:`, error.message);
             throw error;
         }
     }
@@ -302,7 +259,7 @@ class CNCMachineService {
             }
 
             const currentTime = new Date();
-            const startTime = record.timeTracking?.firstSeenTime || record.createdAt; // FIX: Use firstSeenTime or createdAt
+            const startTime = record.timeTracking?.firstSeenTime || record.createdAt;
             
             // Increment data points counter
             record.statistics.totalDataPoints = (record.statistics.totalDataPoints || 0) + 1;
@@ -365,14 +322,9 @@ class CNCMachineService {
                 lastMachineStatus = this.lastMachinesStatus.get(machine._id?.toString());
             }
 
-            // Find monitoring record to update
-            const monitoringRecord = await CNCMachine.findOne({
-                machineId: machine.machineId,
-                status: 'monitoring'
-            });
-
-            if (!monitoringRecord) {
-                console.log(`[CNC-${machine.machineId}] No monitoring record found to update`);
+            const existingMachine = await this.findExistingMachine(machine.machineId);
+            if (!existingMachine) {
+                console.log(`[CNC-${machine.machineId}] Machine not found, skipping connection loss handling`);
                 return;
             }
 
@@ -396,13 +348,13 @@ class CNCMachineService {
                 }
             }
 
-            // Update monitoring record status
-            monitoringRecord.status = newStatus;
-            monitoringRecord.timeTracking.lastDisconnectedTime = currentTime;
+            // Update existing machine status
+            existingMachine.status = newStatus;
+            existingMachine.timeTracking.lastDisconnectedTime = currentTime;
             
             // Add disconnection info to history
-            if (monitoringRecord.dataHistory) {
-                monitoringRecord.dataHistory.push({
+            if (existingMachine.dataHistory) {
+                existingMachine.dataHistory.push({
                     timeStamp: new Date().toISOString(),
                     status: -1, // Special status for disconnection
                     workingCurrent: 0,
@@ -412,8 +364,8 @@ class CNCMachineService {
                 });
             }
 
-            await monitoringRecord.save();
-            console.log(`[CNC-${machine.machineId}] Updated monitoring record status to: ${newStatus}`);
+            await existingMachine.save();
+            console.log(`[CNC-${machine.machineId}] Updated existing machine status to: ${newStatus}`);
 
         } catch (error) {
             console.error(`[CNC-${machine.machineId}] Error handling connection loss:`, error.message);
@@ -424,31 +376,30 @@ class CNCMachineService {
         try {
             console.log(`[CNC-${machine.machineId}] Handling connection restoration...`);
             
-            // Find monitoring record to update
-            const monitoringRecord = await CNCMachine.findOne({
-                machineId: machine.machineId,
-                status: { $in: ['disconnected_active', 'disconnected_idle', 'disconnected_unknown'] }
-            });
-
-            if (monitoringRecord) {
-                monitoringRecord.status = 'monitoring';
-                monitoringRecord.timeTracking.lastReconnectedTime = new Date();
-                
-                // Add reconnection info to history
-                if (monitoringRecord.dataHistory) {
-                    monitoringRecord.dataHistory.push({
-                        timeStamp: new Date().toISOString(),
-                        status: -2, // Special status for reconnection
-                        workingCurrent: 0,
-                        totalCurrent: 0,
-                        recordedAt: new Date(),
-                        note: 'Connection restored'
-                    });
-                }
-
-                await monitoringRecord.save();
-                console.log(`[CNC-${machine.machineId}] Connection restored, status updated to: monitoring`);
+            // ✅ CHANGE: Chỉ update machine đã tồn tại
+            const existingMachine = await this.findExistingMachine(machine.machineId);
+            if (!existingMachine) {
+                console.log(`[CNC-${machine.machineId}] Machine not found, skipping connection restoration handling`);
+                return;
             }
+
+            existingMachine.status = 'monitoring';
+            existingMachine.timeTracking.lastReconnectedTime = new Date();
+            
+            // Add reconnection info to history
+            if (existingMachine.dataHistory) {
+                existingMachine.dataHistory.push({
+                    timeStamp: new Date().toISOString(),
+                    status: -2, // Special status for reconnection
+                    workingCurrent: 0,
+                    totalCurrent: 0,
+                    recordedAt: new Date(),
+                    note: 'Connection restored'
+                });
+            }
+
+            await existingMachine.save();
+            console.log(`[CNC-${machine.machineId}] Connection restored, status updated to: monitoring`);
 
         } catch (error) {
             console.error(`[CNC-${machine.machineId}] Error handling connection restoration:`, error.message);
@@ -460,10 +411,7 @@ class CNCMachineService {
     // ========================================
     async getContinuousStats(machineId) {
         try {
-            const record = await CNCMachine.findOne({
-                machineId: machineId,
-                status: { $in: ['monitoring', 'disconnected_active', 'disconnected_idle', 'disconnected_unknown'] }
-            });
+            const record = await this.findExistingMachine(machineId);
 
             if (!record) {
                 return null;
@@ -498,23 +446,28 @@ class CNCMachineService {
     }
 
     async getMachineById(machineId) {
-        try {
-            return await CNCMachine.findOne({ machineId: machineId });
-        } catch (error) {
-            console.error(`Error getting machine ${machineId}:`, error.message);
-            return null;
-        }
+        return await this.findExistingMachine(machineId);
     }
 
     async deleteMachine(machineId) {
         try {
             const result = await CNCMachine.deleteOne({ machineId: machineId });
+            // ✅ Remove from cache
+            this.machineCache.delete(machineId);
             console.log(`🗑️ Deleted machine ${machineId}`);
             return result.deletedCount > 0;
         } catch (error) {
             console.error(`Error deleting machine ${machineId}:`, error.message);
             return false;
         }
+    }
+
+    getServiceStats() {
+        return {
+            cachedMachines: this.machineCache.size,
+            cacheKeys: Array.from(this.machineCache.keys()),
+            registeredMachinesCount: this.lastMachinesStatus.size
+        };
     }
 }
 

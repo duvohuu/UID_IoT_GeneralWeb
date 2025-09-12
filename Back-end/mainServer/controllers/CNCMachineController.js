@@ -138,3 +138,54 @@ export const getActiveWorkShifts = async (req, res) => {
         });
     }
 };
+
+export const getCNCRealtimeData = async (req, res) => {
+    try {
+        const { machineId } = req.params;
+        const token = req.cookies.authToken;
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        
+        console.log(`🔍 Main Server: Getting CNC realtime data for ${machineId}`);
+        
+        const response = await axios.get(`${DB_SERVER_URL}/db/internal/cnc-machine/realtime/${machineId}`);
+        
+        res.json(response.data);
+    } catch (error) {
+        console.error("Get CNC realtime data error:", error.message);
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({ message: "Invalid token" });
+        }
+        res.status(error.response?.status || 500).json({ 
+            message: error.response?.data?.message || "Error fetching CNC realtime data", 
+            error: error.message 
+        });
+    }
+};
+
+export const getCNCHistoryData = async (req, res) => {
+    try {
+        const { machineId } = req.params;
+        const { timeRange, limit } = req.query;
+        const token = req.cookies.authToken;
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        
+        console.log(`📊 Main Server: Getting CNC history data for ${machineId}, range: ${timeRange}`);
+        
+        const queryParams = new URLSearchParams();
+        if (timeRange) queryParams.append('timeRange', timeRange);
+        if (limit) queryParams.append('limit', limit);
+        
+        const response = await axios.get(`${DB_SERVER_URL}/db/internal/cnc-machine/history/${machineId}?${queryParams}`);
+        
+        res.json(response.data);
+    } catch (error) {
+        console.error("Get CNC history data error:", error.message);
+        if (error.name === 'JsonWebTokenError') {
+            return res.status(401).json({ message: "Invalid token" });
+        }
+        res.status(error.response?.status || 500).json({ 
+            message: error.response?.data?.message || "Error fetching CNC history data", 
+            error: error.message 
+        });
+    }
+};

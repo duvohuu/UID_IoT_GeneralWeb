@@ -7,13 +7,15 @@ export const MQTT_CONFIG = {
         clientId: process.env.MQTT_CLIENT_ID || 'dbServer_CNC_' + Math.random().toString(16).substr(2, 8)
     },
     topics: {
-        // CNC Machine specific topics
+        cncMachines: 'UID/CNC/+',  // Subscribe to UID/CNC/* (all machines)
+        
+        // Legacy topics (kept for backward compatibility)
         cncData: 'testTopic/HMIPublish',
-        cncCommand: 'testTopic/HMICommand',
+        cncCommand: 'testTopic/HMICommand', 
         cncStatus: 'testTopic/Status',
         heartbeat: 'testTopic/heartbeat',
         
-        // Legacy topics for other machines
+        // Other machine topics
         machineData: 'factory/machines/+/data',
         machineStatus: 'factory/machines/+/status'
     },
@@ -26,4 +28,23 @@ export const MQTT_CONFIG = {
 export const POLLING_CONFIG = {
     heartbeatTimeout: 120000, // 2 minutes
     statusCheckInterval: 30000 // 30 seconds
+};
+
+export const MQTT_HELPERS = {
+    // Parse machineID từ topic UID/CNC/machineID
+    getMachineIdFromTopic: (topic) => {
+        const parts = topic.split('/');
+        if (parts.length === 3 && parts[0] === 'UID' && parts[1] === 'CNC') {
+            return parts[2]; // Return machineID
+        }
+        return null;
+    },
+    
+    // Check if topic is CNC machine topic
+    isCNCMachineTopic: (topic) => {
+        return topic.startsWith('UID/CNC/') && topic.split('/').length === 3;
+    },
+    
+    // Generate topic for specific machine
+    getCNCTopic: (machineId) => `UID/CNC/${machineId}`
 };
